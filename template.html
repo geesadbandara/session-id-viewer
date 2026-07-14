@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Claude Code Session Viewer</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f7f7f5;
+    --surface: #ffffff;
+    --border: #e5e3de;
+    --text: #24231f;
+    --text-muted: #6b6a63;
+    --text-faint: #9b9a92;
+    --accent: #b5651d;
+    --accent-soft: #f1e4d6;
+    --mono-bg: #f0efe9;
+    --shadow: 0 1px 2px rgba(0,0,0,0.04), 0 1px 8px rgba(0,0,0,0.03);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1917;
+      --surface: #221f1c;
+      --border: #35322c;
+      --text: #ece9e2;
+      --text-muted: #a6a39a;
+      --text-faint: #716e65;
+      --accent: #e08a3c;
+      --accent-soft: #3a2c1c;
+      --mono-bg: #2a2723;
+      --shadow: 0 1px 2px rgba(0,0,0,0.2), 0 1px 8px rgba(0,0,0,0.15);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+  .wrap {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 2.5rem 1.5rem 5rem;
+  }
+  header h1 {
+    font-size: 1.5rem;
+    margin: 0 0 0.2rem;
+    letter-spacing: -0.01em;
+  }
+  header p {
+    margin: 0 0 1.5rem;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+  }
+  .toolbar {
+    display: flex;
+    gap: 0.6rem;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+  }
+  .search {
+    flex: 1 1 260px;
+    padding: 0.55rem 0.8rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.9rem;
+  }
+  .search:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  select {
+    padding: 0.55rem 0.8rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.85rem;
+  }
+  .stats {
+    font-size: 0.8rem;
+    color: var(--text-faint);
+    margin-bottom: 1rem;
+  }
+  details.project-group {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 0.8rem;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  details.project-group summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 0.85rem 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-weight: 600;
+    font-size: 0.92rem;
+  }
+  details.project-group summary::-webkit-details-marker { display: none; }
+  details.project-group summary .chevron {
+    transition: transform 0.15s ease;
+    color: var(--text-faint);
+    font-size: 0.75rem;
+  }
+  details.project-group[open] summary .chevron { transform: rotate(90deg); }
+  summary .project-path {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 500;
+    font-size: 0.82rem;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  summary .count-badge {
+    margin-left: auto;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    background: var(--mono-bg);
+    border-radius: 999px;
+    padding: 0.15rem 0.55rem;
+    flex-shrink: 0;
+  }
+  .sessions {
+    border-top: 1px solid var(--border);
+  }
+  .session {
+    padding: 0.7rem 1rem;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+  }
+  .session:last-child { border-bottom: none; }
+  .session:hover { background: var(--mono-bg); }
+  .session-row {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+  }
+  .session-title {
+    font-size: 0.88rem;
+    font-weight: 500;
+    flex: 1 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .session-time {
+    font-size: 0.75rem;
+    color: var(--text-faint);
+    flex-shrink: 0;
+  }
+  .session-meta {
+    margin-top: 0.35rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .session-id {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.74rem;
+    color: var(--text-muted);
+    background: var(--mono-bg);
+    padding: 0.12rem 0.45rem;
+    border-radius: 5px;
+  }
+  .badge {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 0.1rem 0.4rem;
+  }
+  .copy-btn {
+    font-size: 0.7rem;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-muted);
+    border-radius: 5px;
+    padding: 0.12rem 0.5rem;
+    cursor: pointer;
+  }
+  .copy-btn:hover { color: var(--text); border-color: var(--text-faint); }
+  .copy-btn.copied { color: var(--accent); border-color: var(--accent); }
+  .session-detail {
+    display: none;
+    margin-top: 0.55rem;
+    padding: 0.6rem 0.7rem;
+    background: var(--mono-bg);
+    border-radius: 7px;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+  .session.expanded .session-detail { display: block; }
+  .session-detail .label {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-faint);
+    margin-bottom: 0.2rem;
+  }
+  .use-cmd {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+  .use-cmd code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.76rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 0.2rem 0.5rem;
+    color: var(--accent);
+  }
+  .empty-state {
+    text-align: center;
+    color: var(--text-faint);
+    padding: 3rem 1rem;
+    font-size: 0.9rem;
+  }
+  footer {
+    margin-top: 2rem;
+    text-align: center;
+    font-size: 0.75rem;
+    color: var(--text-faint);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Session Viewer</h1>
+    <p>Browse your Claude Code projects, session names, and IDs — generated __GENERATED_AT__.</p>
+  </header>
+
+  <div class="toolbar">
+    <input class="search" id="search" type="text" placeholder="Search by title, session id, prompt, or project…" autofocus />
+    <select id="sort">
+      <option value="recent">Most recent first</option>
+      <option value="project">Group by project (A–Z)</option>
+      <option value="messages">Most messages first</option>
+    </select>
+  </div>
+
+  <div class="stats" id="stats"></div>
+  <div id="groups"></div>
+  <div class="empty-state" id="empty-state" style="display:none;">No sessions match your search.</div>
+
+  <footer>Regenerate with <code>python3 generate.py</code> to pick up new sessions.</footer>
+</div>
+
+<script>
+const SESSIONS = __SESSION_DATA__;
+
+function relativeTime(iso) {
+  if (!iso) return "unknown";
+  const d = new Date(iso);
+  const diffMs = Date.now() - d.getTime();
+  const sec = Math.round(diffMs / 1000);
+  const units = [
+    ["year", 31536000], ["month", 2592000], ["week", 604800],
+    ["day", 86400], ["hour", 3600], ["minute", 60],
+  ];
+  if (sec < 45) return "just now";
+  for (const [name, secs] of units) {
+    const val = Math.floor(sec / secs);
+    if (val >= 1) return `${val} ${name}${val > 1 ? "s" : ""} ago`;
+  }
+  return "just now";
+}
+
+function escapeHtml(s) {
+  return (s || "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+}
+
+function projectLabel(path) {
+  if (!path) return "(unknown project)";
+  const parts = path.split("/").filter(Boolean);
+  return parts.length ? parts[parts.length - 1] : path;
+}
+
+let expanded = new Set();
+
+function render() {
+  const query = document.getElementById("search").value.trim().toLowerCase();
+  const sortMode = document.getElementById("sort").value;
+
+  let filtered = SESSIONS.filter(s => {
+    if (!query) return true;
+    const hay = [s.title, s.sessionId, s.lastPrompt, s.project, s.gitBranch]
+      .filter(Boolean).join(" ").toLowerCase();
+    return hay.includes(query);
+  });
+
+  document.getElementById("stats").textContent =
+    `${filtered.length} of ${SESSIONS.length} session${SESSIONS.length === 1 ? "" : "s"}`;
+
+  document.getElementById("empty-state").style.display = filtered.length ? "none" : "block";
+
+  const groupsEl = document.getElementById("groups");
+  groupsEl.innerHTML = "";
+  if (!filtered.length) return;
+
+  if (sortMode === "messages") {
+    filtered = filtered.slice().sort((a, b) => (b.messageCount || 0) - (a.messageCount || 0));
+  }
+
+  const byProject = new Map();
+  for (const s of filtered) {
+    const key = s.project || "(unknown project)";
+    if (!byProject.has(key)) byProject.set(key, []);
+    byProject.get(key).push(s);
+  }
+
+  let projectKeys = [...byProject.keys()];
+  if (sortMode === "project") {
+    projectKeys.sort((a, b) => a.localeCompare(b));
+  } else {
+    projectKeys.sort((a, b) => {
+      const aLatest = byProject.get(a)[0]?.endTime || "";
+      const bLatest = byProject.get(b)[0]?.endTime || "";
+      return bLatest.localeCompare(aLatest);
+    });
+  }
+
+  for (const projectKey of projectKeys) {
+    const sessions = byProject.get(projectKey);
+    const details = document.createElement("details");
+    details.className = "project-group";
+    details.open = projectKeys.length <= 5 || !!query;
+
+    const summary = document.createElement("summary");
+    summary.innerHTML = `
+      <span class="chevron">&#9656;</span>
+      <span class="project-path" title="${escapeHtml(projectKey)}">${escapeHtml(projectLabel(projectKey))}</span>
+      <span class="count-badge">${sessions.length}</span>
+    `;
+    details.appendChild(summary);
+
+    const list = document.createElement("div");
+    list.className = "sessions";
+
+    for (const s of sessions) {
+      const row = document.createElement("div");
+      row.className = "session" + (expanded.has(s.sessionId) ? " expanded" : "");
+      row.innerHTML = `
+        <div class="session-row">
+          <span class="session-title">${escapeHtml(s.title)}</span>
+          <span class="session-time">${relativeTime(s.endTime)}</span>
+        </div>
+        <div class="session-meta">
+          <span class="session-id">${escapeHtml(s.sessionId)}</span>
+          <button class="copy-btn" data-copy="${escapeHtml(s.sessionId)}">Copy ID</button>
+          ${s.gitBranch ? `<span class="badge">${escapeHtml(s.gitBranch)}</span>` : ""}
+          <span class="badge">${s.messageCount} msgs</span>
+        </div>
+        <div class="session-detail">
+          <div class="label">Last prompt</div>
+          <div>${escapeHtml(s.lastPrompt) || "<em>none recorded</em>"}</div>
+          <div class="use-cmd">
+            <code>/use-session ${escapeHtml(s.sessionId)}</code>
+            <button class="copy-btn" data-copy="/use-session ${escapeHtml(s.sessionId)}">Copy command</button>
+          </div>
+        </div>
+      `;
+      row.addEventListener("click", (e) => {
+        if (e.target.closest(".copy-btn")) return;
+        row.classList.toggle("expanded");
+        if (row.classList.contains("expanded")) expanded.add(s.sessionId);
+        else expanded.delete(s.sessionId);
+      });
+      list.appendChild(row);
+    }
+
+    details.appendChild(list);
+    groupsEl.appendChild(details);
+  }
+}
+
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest(".copy-btn");
+  if (!btn) return;
+  e.stopPropagation();
+  const text = btn.getAttribute("data-copy");
+  navigator.clipboard.writeText(text).then(() => {
+    const original = btn.textContent;
+    btn.textContent = "Copied!";
+    btn.classList.add("copied");
+    setTimeout(() => { btn.textContent = original; btn.classList.remove("copied"); }, 1200);
+  });
+});
+
+document.getElementById("search").addEventListener("input", render);
+document.getElementById("sort").addEventListener("change", render);
+render();
+</script>
+</body>
+</html>
